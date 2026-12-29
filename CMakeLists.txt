@@ -25,8 +25,6 @@ set(INCLUDE_DIR_LIST
 set(HEADER_LIST
     ${HEADER_DIR}/Log.h
     ${HEADER_DIR}/LogConstants.h
-    ${HEADER_DIR}/LogDefaultHandler.h
-    ${HEADER_DIR}/LogHandler.h
     ${HEADER_DIR}/LogMessage.h
     ${HEADER_DIR}/LogManager.h
     ${HEADER_DIR}/LogPlatform.h
@@ -35,6 +33,8 @@ set(HEADER_LIST
 
 set(SOURCE_LIST
     ${SOURCE_DIR}/Log.cpp
+    ${SOURCE_DIR}/LogDefaultHandler.h
+    ${SOURCE_DIR}/LogHandler.h
     ${SOURCE_DIR}/LogHandler.cpp
     ${SOURCE_DIR}/LogDefaultHandler.cpp
     ${SOURCE_DIR}/LogManager.cpp

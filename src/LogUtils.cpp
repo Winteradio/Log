@@ -3,7 +3,7 @@
 #include "LogConstants.h"
 
 #include <chrono>
-#include <iomanip>
+#include <ctime>
 #include <sstream>
 #include <cstdint>
 
@@ -95,10 +95,19 @@ namespace Log
 		{
 			auto now = std::chrono::system_clock::now();
 			auto time = std::chrono::system_clock::to_time_t(now);
-				
-			std::stringstream timeStream;
-			timeStream << std::put_time(std::localtime(&time), "%H:%M:%S");
-			return timeStream.str();
+
+			// std::localtime shares one buffer between the threads
+			std::tm localTime{};
+#ifdef _WIN32
+			localtime_s(&localTime, &time);
+#else
+			localtime_r(&time, &localTime);
+#endif
+
+			char timeString[16] = {};
+			std::strftime(timeString, sizeof(timeString), "%H:%M:%S", &localTime);
+
+			return timeString;
 		}
 
 		std::string GetType(const Enum::eType _eType)
