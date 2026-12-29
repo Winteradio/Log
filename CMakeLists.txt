@@ -68,6 +68,8 @@ option(LOG_DEMO_FILE "Build the demo file" ON)
 if (LOG_DEMO_FILE)
     message(STATUS "# Create the demofile project")
 
+    include(${CMAKE_SOURCE_DIR}/external/CMake/Test.cmake)
+
     set(DEMOFILE_DIR ${MAIN_DIR}/demofile)
     
     add_subdirectory(${DEMOFILE_DIR})

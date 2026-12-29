@@ -54,7 +54,7 @@ namespace Log
 
 		for (size_t index = 0; index < m_TypeIndex.size(); index++)
 		{
-			if (Enum::eType_None != (_eType & (static_cast<uint8_t>(index))))
+			if (0 != (_eType & static_cast<uint8_t>(index)))
 			{
 				const auto& vIndexList = m_TypeIndex[index];
 				vTotalIndex.insert(vTotalIndex.end(), vIndexList.begin(), vIndexList.end());
