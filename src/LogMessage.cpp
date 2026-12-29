@@ -17,7 +17,7 @@ namespace Log
 	Message::Message(const Message& _rhs)
 		: m_tMetaData(_rhs.m_tMetaData)
 		, m_strMessage(_rhs.m_strMessage)
-		, m_wpHandler(_rhs.m_wpHandler)
+		, m_wpHandler()
 	{}
 
 	Message::Message(const MetaData& _MetaData, std::weak_ptr<Handler> _wpHandler)
@@ -43,18 +43,6 @@ namespace Log
 		{
 			spHandler->Send(Entry(m_tMetaData, Get()));
 		}
-	}
-
-	Message& Message::operator=(const Message& _rhs)
-	{
-		if (this != &_rhs)
-		{
-			this->m_tMetaData = _rhs.m_tMetaData;
-			this->m_strMessage = _rhs.m_strMessage;
-			this->m_wpHandler = _rhs.m_wpHandler;
-		}
-
-		return *this;
 	}
 
 	Message& Message::operator=(Message&& _rhs) noexcept
@@ -175,7 +163,7 @@ namespace Log
 
 	Message& Message::operator<<(const char* _pChar)
 	{
-		m_strMessage += std::string(_pChar);
+		m_strMessage += (nullptr != _pChar) ? _pChar : "(null)";
 
 		return *this;
 	}

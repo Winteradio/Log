@@ -15,12 +15,13 @@ namespace Log
 	{
 		public :
 			Message();
+			// The copy has no handler, so only the original is sent when it is destroyed
 			Message(const Message& _rhs);
 			explicit Message(const MetaData& _MetaData, std::weak_ptr<Handler> _spHandler);
 			Message(Message&& _rhs) noexcept;
 			virtual ~Message();
 
-			Message& operator=(const Message& _rhs);
+			Message& operator=(const Message& _rhs) = delete;
 			Message& operator=(Message&& _rhs) noexcept;
 
 			Message& operator<<(const Message& _message);

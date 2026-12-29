@@ -2,6 +2,7 @@
 #define __LOG_MANAGER_H__
 
 #include <array>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,11 @@ namespace Log
 			void Clear();
 
 		private :
+			// The caller must hold the mutex
+			void ClearLogs();
+
+		private :
+			std::mutex m_Mutex;
 			MessageList m_LogMessage;
 			TypeIndexList m_TypeIndex;
 			unsigned short m_nMaxCount;
