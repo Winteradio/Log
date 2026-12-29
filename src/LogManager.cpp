@@ -17,17 +17,16 @@ namespace Log
 
 	void Manager::Init(const unsigned short _nMaxCount)
 	{
+		std::lock_guard<std::mutex> lock(m_Mutex);
+
 		m_nMaxCount = _nMaxCount;
 
-		if ((m_nMaxCount > m_LogMessage.size()) ||
-			(m_nMaxCount > m_LogMessage.capacity()))
+		if (m_LogMessage.size() > m_nMaxCount)
 		{
-			m_LogMessage.reserve(m_nMaxCount);
+			ClearLogs();
 		}
-		else
-		{
-			Clear();
-		}
+
+		m_LogMessage.reserve(m_nMaxCount);
 	}
 
 	void Manager::SetLog(const Enum::eType _eType, const std::string& _strMessage)
@@ -38,9 +37,11 @@ namespace Log
 			return;
 		}
 
+		std::lock_guard<std::mutex> lock(m_Mutex);
+
 		if (m_LogMessage.size() >= m_nMaxCount)
 		{
-			Clear();
+			ClearLogs();
 		}
 
 		const size_t index = m_LogMessage.size();
@@ -50,6 +51,8 @@ namespace Log
 
 	const Manager::MessageList Manager::GetLogs(const uint8_t _eType)
 	{
+		std::lock_guard<std::mutex> lock(m_Mutex);
+
 		IndexList vTotalIndex;
 
 		for (size_t index = 0; index < m_TypeIndex.size(); index++)
@@ -84,6 +87,13 @@ namespace Log
 	}
 
 	void Manager::Clear()
+	{
+		std::lock_guard<std::mutex> lock(m_Mutex);
+
+		ClearLogs();
+	}
+
+	void Manager::ClearLogs()
 	{
 		m_LogMessage.clear();
 

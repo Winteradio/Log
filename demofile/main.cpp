@@ -5,8 +5,10 @@
 
 #include <gtest/gtest.h>
 
+#include <exception>
 #include <limits>
 #include <regex>
+#include <thread>
 
 static std::string s_outputBeforeInit;
 
@@ -142,6 +144,55 @@ TEST(Message, String)
 	EXPECT_EQ((Log::Message() << "Hello " << std::string("World!")).Get(), "Hello World!");
 }
 
+TEST(Message, NullString)
+{
+	const char* text = nullptr;
+	EXPECT_EQ((Log::Message() << "Name : " << text).Get(), "Name : (null)");
+}
+
+TEST_F(LogTest, MessageIsPrintedOnce)
+{
+	testing::internal::CaptureStdout();
+	{
+		Log::Message message = std::move(LOG() << "Message");
+	}
+	EXPECT_EQ(testing::internal::GetCapturedStdout(), "[Log] Message\n");
+
+	testing::internal::CaptureStdout();
+	{
+		Log::Message copied = LOG() << "Message";
+		EXPECT_EQ(copied.Get(), "Message");
+	}
+	EXPECT_EQ(testing::internal::GetCapturedStdout(), "[Log] Message\n");
+}
+
+TEST_F(LogTest, RethrowFromExceptionPtr)
+{
+	testing::internal::CaptureStdout();
+
+	std::exception_ptr exception;
+	try
+	{
+		throw EXCEPT(LOG() << "The message longer than the small string buffer");
+	}
+	catch (...)
+	{
+		exception = std::current_exception();
+	}
+
+	try
+	{
+		std::rethrow_exception(exception);
+	}
+	catch (const Log::Message& e)
+	{
+		EXPECT_EQ(e.Get(), "The message longer than the small string buffer");
+	}
+
+	exception = nullptr;
+	EXPECT_EQ(testing::internal::GetCapturedStdout(), "[Log] The message longer than the small string buffer\n");
+}
+
 TEST(Message, AppendMessage)
 {
 	Log::Message other;
@@ -217,6 +268,55 @@ TEST(Manager, CountLimit)
 	// The log over the limit clears the previous ones
 	manager.SetLog(Log::Enum::eType_Info, "3");
 	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_Info), std::vector<std::string>({ "3" }));
+}
+
+TEST(Manager, ChangeCount)
+{
+	Log::Manager manager;
+	manager.Init(2);
+
+	manager.SetLog(Log::Enum::eType_Info, "1");
+	manager.SetLog(Log::Enum::eType_Info, "2");
+
+	// The logs are kept as long as they fit in the new limit
+	manager.Init(2);
+	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_Info), std::vector<std::string>({ "1", "2" }));
+	manager.Init(3);
+	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_Info), std::vector<std::string>({ "1", "2" }));
+	manager.Init(1);
+	EXPECT_TRUE(manager.GetLogs(Log::Enum::eType_Info).empty());
+}
+
+TEST(Manager, SavesFromManyThreads)
+{
+	constexpr size_t threadCount = 4;
+	constexpr size_t logCount = 2000;
+
+	Log::Manager manager;
+	manager.Init(threadCount * logCount);
+
+	std::vector<std::thread> threads;
+	for (size_t index = 0; index < threadCount; index++)
+	{
+		threads.emplace_back([&]()
+		{
+			for (size_t count = 0; count < logCount; count++)
+			{
+				manager.SetLog(Log::Enum::eType_Info, "The message from one of the threads");
+				if (count % 500 == 0)
+				{
+					manager.GetLogs(Log::Enum::eType_Info);
+				}
+			}
+		});
+	}
+
+	for (std::thread& thread : threads)
+	{
+		thread.join();
+	}
+
+	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_Info).size(), threadCount * logCount);
 }
 
 TEST(Handler, ExpiredManager)
