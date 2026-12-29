@@ -13,8 +13,10 @@ A C++ logging library that prints or saves messages with their type, time, and s
 
 ### Messages
 
-- `LOGINFO() << ...` creates a temporary message and sends it when the statement ends
-- A message is sent once, even after it is copied, moved, or thrown as an exception
+- `LOG()`, `LOGINFO()`, `LOGWARN()`, and `LOGERROR()` set the type of the message
+- Each one creates a temporary message and sends it when the statement ends
+- A moved or thrown message is still sent once
+- A copy is never sent, so text added to the copy does not reach the log
 - An empty message is not sent
 
 ### Value Tags
@@ -31,7 +33,7 @@ A C++ logging library that prints or saves messages with their type, time, and s
 ### Threads
 
 - One mutex guards the saved logs, so any thread can write or read them
-- The options have no lock, so set them before other threads start logging
+- `Log::Init`, `SetMode`, and `SetLevel` have no lock, so call them before other threads start logging
 
 ## Example
 
@@ -106,8 +108,10 @@ The tests are in `demofile` and build as `Demo`.
 
 - Messages created before `Log::Init` are dropped
 - Only the first `Log::Init` takes effect. Use `SetCount`, `SetMode`, and `SetLevel` to change the options later
-- When the saved logs reach the limit, the next one clears all of them
+- When the saved logs reach the limit, the next one clears all of them. `SetCount` also clears them if they do not fit in the new limit
+- Assigning to a message discards the text it had not sent yet
 - Logs are kept in memory only, not written to a file
+- Cast `long`, `long long` (signed or unsigned), and `long double` values to a type such as `int64_t` or `double`, because some of them do not compile on every platform
 - A `char` is logged as a number, so pass a string for text
 
 ## Related
