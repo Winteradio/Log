@@ -17,16 +17,15 @@ namespace Log
 {
 	void Init(const unsigned short _nMaxCount, const uint8_t _eMode, const uint8_t _eLevel);
 
+	// Set the options before the other threads use the log
 	void SetCount(const unsigned short _nMaxCount);
 	void SetMode(const uint8_t _eMode);
 	void SetLevel(const uint8_t _eLevel);
 
 	void Print(const uint8_t _eType);
-
-	std::weak_ptr<Handler> GetHandler();
 };
 
-#define LOGDATA(__TYPE__)	Log::MetaData(__TYPE__, __FILENAME__, __FUNCTION__, __LINE__), Log::GetHandler()
+#define LOGDATA(__TYPE__)	Log::MetaData(__TYPE__, __FILENAME__, __FUNCTION__, __LINE__)
 
 #define LOG()			Log::Message(LOGDATA(Log::Enum::eType_None))
 #define LOGINFO()		Log::Message(LOGDATA(Log::Enum::eType_Info))

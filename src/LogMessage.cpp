@@ -20,10 +20,10 @@ namespace Log
 		, m_wpHandler()
 	{}
 
-	Message::Message(const MetaData& _MetaData, std::weak_ptr<Handler> _wpHandler)
+	Message::Message(const MetaData& _MetaData)
 		: m_tMetaData(_MetaData)
 		, m_strMessage()
-		, m_wpHandler(_wpHandler)
+		, m_wpHandler(GetHandler())
 	{}
 
 	Message::Message(Message&& _rhs) noexcept

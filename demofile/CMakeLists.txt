@@ -11,6 +11,9 @@ create_test(
     TARGET_NAME ${PROJECT_NAME}
     SOURCES
         ${MAIN_DIR}/main.cpp
+    # The handler is internal, only its own test uses the headers of the src
+    INCLUDE_DIRS
+        ${MAIN_DIR}/../src
     LIBRARIES LogProject
 )
 

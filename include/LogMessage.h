@@ -17,7 +17,7 @@ namespace Log
 			Message();
 			// The copy has no handler, so only the original is sent when it is destroyed
 			Message(const Message& _rhs);
-			explicit Message(const MetaData& _MetaData, std::weak_ptr<Handler> _spHandler);
+			explicit Message(const MetaData& _MetaData);
 			Message(Message&& _rhs) noexcept;
 			virtual ~Message();
 

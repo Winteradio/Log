@@ -26,6 +26,8 @@ namespace Log
 			uint8_t m_eLevel;
 			std::weak_ptr<Manager> m_wpManager;
 	};
+
+	std::weak_ptr<Handler> GetHandler();
 };
 
 #endif // __LOG_EVENT_QUEUE_H__
