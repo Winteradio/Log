@@ -1,110 +1,231 @@
 #include "Log.h"
-#include "LogPlatform.h"
+#include "LogDefaultHandler.h"
+#include "LogHandler.h"
+#include "LogManager.h"
 
-void Example_Level()
+#include <gtest/gtest.h>
+
+#include <limits>
+#include <regex>
+
+static std::string s_outputBeforeInit;
+
+class LogEnvironment : public ::testing::Environment
 {
-	Log::SetLevel(Log::Enum::eLevel_Type | Log::Enum::eLevel_Time);
-	LOG() << "Log None";
+public :
+	void SetUp() override
+	{
+		// Invalid situation - the log must be initialized first, the message is dropped
+		testing::internal::CaptureStdout();
+		LOG() << "Before Init";
+		s_outputBeforeInit = testing::internal::GetCapturedStdout();
 
-	Log::SetLevel(Log::Enum::eLevel_Type | Log::Enum::eLevel_Time | Log::Enum::eLevel_File);
-	LOGINFO() << "Log Info";
+		Log::Init(1024, Log::Enum::eMode_Print, Log::Enum::eLevel_None);
+	}
+};
 
-	Log::SetLevel(Log::Enum::eLevel_Type | Log::Enum::eLevel_Time | Log::Enum::eLevel_File | Log::Enum::eLevel_Func);
-	LOGWARN() << "Log Warn";
+static ::testing::Environment* const s_logEnvironment = ::testing::AddGlobalTestEnvironment(new LogEnvironment);
 
-	Log::SetLevel(Log::Enum::eLevel_Type | Log::Enum::eLevel_Time | Log::Enum::eLevel_File | Log::Enum::eLevel_Func | Log::Enum::eLevel_Line);
-	LOGERROR() << "Log Error";
+class LogTest : public ::testing::Test
+{
+protected :
+	// The log is global, every test starts from the same options
+	void SetUp() override
+	{
+		Log::SetMode(Log::Enum::eMode_Print);
+		Log::SetLevel(Log::Enum::eLevel_None);
+	}
+};
+
+TEST_F(LogTest, BeforeInit)
+{
+	EXPECT_EQ(s_outputBeforeInit, "");
 }
 
-void Example_Argument()
+TEST_F(LogTest, InitTwiceKeepsTheFirstOptions)
+{
+	Log::Init(1, Log::Enum::eMode_None, Log::Enum::eLevel_Type);
+
+	testing::internal::CaptureStdout();
+	LOG() << "Message";
+	EXPECT_EQ(testing::internal::GetCapturedStdout(), "[Log] Message\n");
+}
+
+TEST_F(LogTest, Mode)
+{
+	Log::SetMode(Log::Enum::eMode_None);
+
+	testing::internal::CaptureStdout();
+	LOG() << "Hidden";
+	EXPECT_EQ(testing::internal::GetCapturedStdout(), "");
+}
+
+TEST_F(LogTest, EmptyMessageIsNotPrinted)
+{
+	testing::internal::CaptureStdout();
+	LOG();
+	LOG() << "";
+	EXPECT_EQ(testing::internal::GetCapturedStdout(), "");
+}
+
+TEST_F(LogTest, Type)
 {
 	Log::SetLevel(Log::Enum::eLevel_Type);
-	Log::SetMode(Log::Enum::eMode_Print);
-	bool _boolean = false;
-	LOGINFO() << "Boolean " << _boolean;
 
-	uint8_t _uint8 = 8;
-	LOGINFO() << "Unsigned Int " << _uint8;
-
-	uint16_t _uint16 = 16;
-	LOGINFO() << "Unsigned Int " << _uint16;
-
-	uint32_t _uint32 = 32;
-	LOGINFO() << "Unsigned Int " << _uint32;
-
-	uint64_t _uint64 = 64;
-	LOGINFO() << "Unsigned Int " << _uint64;
-
-	int8_t _sint8 = -8;
-	LOGINFO() << "Signed Int " << _sint8;
-	
-	int16_t _sint16 = -16;
-	LOGINFO() << "Signed Int " << _sint16;
-
-	int32_t _sint32 = -32;
-	LOGINFO() << "Signed Int " << _sint32;
-
-	int64_t _sint64 = -64;
-	LOGINFO() << "Signed Int " << _sint64;
-
-	float _float = 0.01f;
-	LOGINFO() << "Float " << _float;
-	
-	double _double = 0.01;
-	LOGINFO() << "Double " << _double;
-
-	void* _pValue = reinterpret_cast<void*>(new int(4));
-	LOGINFO() << "Void Pointer " << _pValue;
-
-	const char* _pChar = "Hello World!";
-	LOGINFO() << "Char Pointer " << _pChar;
+	testing::internal::CaptureStdout();
+	LOG() << "Message";
+	LOGINFO() << "Message";
+	LOGWARN() << "Message";
+	LOGERROR() << "Message";
+	EXPECT_EQ(testing::internal::GetCapturedStdout(),
+		"[Type] NONE [Log] Message\n"
+		"[Type] INFO [Log] Message\n"
+		"[Type] WARN [Log] Message\n"
+		"[Type] ERROR [Log] Message\n");
 }
 
-void Example_Time()
+TEST_F(LogTest, FileFuncLine)
+{
+	Log::SetLevel(Log::Enum::eLevel_File | Log::Enum::eLevel_Func | Log::Enum::eLevel_Line);
+
+	testing::internal::CaptureStdout();
+	const std::string line = std::to_string(__LINE__); LOGINFO() << "Message";
+	EXPECT_EQ(testing::internal::GetCapturedStdout(),
+		std::string("[File] main.cpp [Func] ") + __FUNCTION__ + " [Line] " + line + " [Log] Message\n");
+}
+
+TEST_F(LogTest, Time)
 {
 	Log::SetLevel(Log::Enum::eLevel_Time);
-	while(true)
-	{
-		static int value = 0;
-		if (value > 100)
-		{
-			break;
-		}
 
-		value++;
-		LOGINFO () << "Count " << value;
-	}
+	testing::internal::CaptureStdout();
+	LOGINFO() << "Message";
+	const std::string output = testing::internal::GetCapturedStdout();
+	EXPECT_TRUE(std::regex_match(output, std::regex("\\[Time\\] \\d{2}:\\d{2}:\\d{2} \\[Log\\] Message\n"))) << output;
 }
 
-void Example_Throw()
+TEST(Message, Boolean)
 {
-	throw EXCEPT(LOG() << "Something went wrong! : " << 999);
+	EXPECT_EQ((Log::Message() << true).Get(), "[B] Y");
+	EXPECT_EQ((Log::Message() << false).Get(), "[B] N");
 }
 
-int MAIN()
+TEST(Message, UnsignedInteger)
 {
-	// Invalid Situation - The log must be initialized;
-	LOG() << "Platform is Windows";
+	EXPECT_EQ((Log::Message() << std::numeric_limits<uint8_t>::max()).Get(), "[I/US/1] 255");
+	EXPECT_EQ((Log::Message() << std::numeric_limits<uint16_t>::max()).Get(), "[I/US/2] 65535");
+	EXPECT_EQ((Log::Message() << std::numeric_limits<uint32_t>::max()).Get(), "[I/US/4] 4294967295");
+	EXPECT_EQ((Log::Message() << std::numeric_limits<uint64_t>::max()).Get(), "[I/US/8] 18446744073709551615");
+}
 
-	// Initialize Log for directly priting and saving the log message
-	// And the log handler print the type's string of the log's metadata
-	Log::Init(1024, Log::Enum::eMode_Print | Log::Enum::eMode_Save, Log::Enum::eLevel_Type);
-	LOG() << "Log Type";
+TEST(Message, SignedInteger)
+{
+	EXPECT_EQ((Log::Message() << std::numeric_limits<int8_t>::min()).Get(), "[I/S/1] -128");
+	EXPECT_EQ((Log::Message() << std::numeric_limits<int16_t>::min()).Get(), "[I/S/2] -32768");
+	EXPECT_EQ((Log::Message() << std::numeric_limits<int32_t>::min()).Get(), "[I/S/4] -2147483648");
+	EXPECT_EQ((Log::Message() << std::numeric_limits<int64_t>::min()).Get(), "[I/S/8] -9223372036854775808");
+}
 
+TEST(Message, FloatingPoint)
+{
+	EXPECT_EQ((Log::Message() << 0.01f).Get(), "[F] 0.010000");
+	EXPECT_EQ((Log::Message() << -0.01).Get(), "[DF] -0.010000");
+}
+
+TEST(Message, Pointer)
+{
+	EXPECT_EQ((Log::Message() << reinterpret_cast<const void*>(uintptr_t(0xAB12))).Get(), "[P] 0xAB12");
+}
+
+TEST(Message, String)
+{
+	EXPECT_EQ((Log::Message() << "Hello " << std::string("World!")).Get(), "Hello World!");
+}
+
+TEST(Message, AppendMessage)
+{
+	Log::Message other;
+	other << "World";
+
+	EXPECT_EQ((Log::Message() << "Hello " << other << 1).Get(), "Hello World[I/S/4] 1");
+}
+
+TEST_F(LogTest, Throw)
+{
+	testing::internal::CaptureStdout();
 	try
-	{	
-		Example_Level();
-		Example_Argument();
-		Example_Time();
-		Example_Throw();
+	{
+		throw EXCEPT(LOG() << "Something went wrong! : " << 999);
 	}
 	catch (const Log::Message& e)
 	{
-		LOG() << e.Get();
-		Log::Print(Log::Enum::eType_None | Log::Enum::eType_Info);
+		EXPECT_EQ(e.Get(), "Something went wrong! : [I/S/4] 999");
 	}
 
-	system("pause");
+	// The message is moved into the exception, so it is printed once
+	EXPECT_EQ(testing::internal::GetCapturedStdout(), "[Log] Something went wrong! : [I/S/4] 999\n");
+}
 
-	return 0;
+TEST_F(LogTest, SaveAndPrintAgain)
+{
+	Log::SetMode(Log::Enum::eMode_Save);
+
+	testing::internal::CaptureStdout();
+	LOGINFO() << "Saved";
+	EXPECT_EQ(testing::internal::GetCapturedStdout(), "");
+
+	testing::internal::CaptureStdout();
+	Log::Print(Log::Enum::eType_Info);
+	EXPECT_NE(testing::internal::GetCapturedStdout().find("[Log] Saved\n"), std::string::npos);
+}
+
+TEST(Manager, KeepsTheOrder)
+{
+	Log::Manager manager;
+	manager.SetLog(Log::Enum::eType_Error, "First");
+	manager.SetLog(Log::Enum::eType_Info, "Second");
+	manager.SetLog(Log::Enum::eType_Error, "Third");
+
+	const std::vector<std::string> expected = { "First", "Second", "Third" };
+	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_Info | Log::Enum::eType_Error), expected);
+}
+
+TEST(Manager, FiltersByType)
+{
+	Log::Manager manager;
+	manager.SetLog(Log::Enum::eType_None, "None");
+	manager.SetLog(Log::Enum::eType_Info, "Info");
+	manager.SetLog(Log::Enum::eType_Warn, "Warn");
+	manager.SetLog(Log::Enum::eType_Error, "Error");
+
+	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_None), std::vector<std::string>({ "None" }));
+	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_Info), std::vector<std::string>({ "Info" }));
+	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_Warn), std::vector<std::string>({ "Warn" }));
+	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_Error), std::vector<std::string>({ "Error" }));
+	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_None | Log::Enum::eType_Info), std::vector<std::string>({ "None", "Info" }));
+}
+
+TEST(Manager, CountLimit)
+{
+	Log::Manager manager;
+	manager.Init(2);
+
+	manager.SetLog(Log::Enum::eType_Info, "1");
+	manager.SetLog(Log::Enum::eType_Info, "2");
+	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_Info), std::vector<std::string>({ "1", "2" }));
+
+	// The log over the limit clears the previous ones
+	manager.SetLog(Log::Enum::eType_Info, "3");
+	EXPECT_EQ(manager.GetLogs(Log::Enum::eType_Info), std::vector<std::string>({ "3" }));
+}
+
+TEST(Handler, ExpiredManager)
+{
+	Log::DefaultHandler handler{ std::weak_ptr<Log::Manager>() };
+	handler.Init(Log::Enum::eMode_Save, Log::Enum::eLevel_Type);
+
+	EXPECT_EQ(handler.GetMode(), Log::Enum::eMode_Save);
+	EXPECT_EQ(handler.GetLevel(), Log::Enum::eLevel_Type);
+
+	handler.Send(Log::Entry(Log::MetaData(), "Dropped"));
 }
